@@ -80,6 +80,7 @@ function kbl (){
 }
 alias nsr="nvim +SessionRestore"
 alias adbport="adb forward tcp:8022 tcp:8022"
+alias bootwin="sudo efibootmgr -n 0005"
 
 # THEME
 eval "$(starship init zsh)"

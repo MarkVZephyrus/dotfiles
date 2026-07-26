@@ -55,7 +55,7 @@ bindsym $mod+Shift+q kill
 # Rofi
 # bindsym $mod+d exec "rofi -show drun -show-icons"
 mode "󰲋 " {
-  bindsym x exec rofi -show power-menu -modi "power-menu:$HOME/.config/rofi/rofi-power-menu --choices='logout/hibernate/reboot/shutdown/uefi' --confirm=''" ; mode "default"
+  bindsym x exec rofi -show power-menu -modi "power-menu:$HOME/.config/rofi/rofi-power-menu --choices='logout/hibernate/reboot/shutdown/uefi/windows' --confirm=''" ; mode "default"
   bindsym d exec "rofi -show drun -show-icons"; mode "default"
   bindsym w exec "rofi -show window -show-icons"; mode "default"
   bindsym Shift+b exec rofi -show recursivebrowser -show-icons; mode "default"
