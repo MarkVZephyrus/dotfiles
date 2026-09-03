@@ -21,9 +21,8 @@
 [global]
   follow = mouse
   fullscreen = pushback
-  origin = bottom-left
-  allow_markup=yes
-  offset = (10, 10)
+  origin = top-center
+  offset = (0, 4)
   sort = urgency_ascending
   width = 320
   height = (0,200)

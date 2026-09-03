@@ -1,42 +1,53 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
 notify() {
-  dunstify -h string:x-dunst-stack-tag:power "Power mode" $1 -a "sys"
+  dunstify -h string:x-dunst-stack-tag:power "Power mode" "$1" -a "sys"
 }
 
+# Requires a Lua-based Hyprland config (hyprland.lua). If you're still on
+# hyprland.conf (hyprlang), use `hyprctl keyword ...` instead -- `eval`
+# only works against the Lua config provider.
 optimize_hyprland() {
-  local animations=$1
-  local blur=$2
-  local monitor_mode=$3
+  local animations=$1   # "true" / "false"
+  local blur=$2         # "true" / "false"
+  local monitor_mode=$3 # e.g. "1920x1080@144"
 
-  hyprctl keyword animations:enabled "$animations"
-  hyprctl keyword decoration:blur:enabled "$blur"
-  hyprctl keyword monitor "eDP-2,$monitor_mode,auto,1"
+  hyprctl eval "
+    hl.config({
+      animations = { enabled = ${animations} },
+      decoration = { blur = { enabled = ${blur} } }
+    });
+    hl.monitor({ output = \"eDP-2\", mode = \"${monitor_mode}\", position = \"auto\", scale = 1 })
+  "
+  hyprctl reload
 }
 
 optimize_hardware() {
   local profile=$1
   local brightness=$2
-  asusctl profile set $profile
-  brightnessctl set $brightness
+  asusctl profile set "$profile"
+  brightnessctl set "$brightness"
 }
 
-if [ "$1" = "bat" ]; then
+case "${1:-}" in
+bat)
   echo "Entering Powersave."
   notify "Battery"
-  optimize_hyprland 0 0 "1920x1080@60"
-  optimize_hardware "Quiet" "40%"
+  optimize_hyprland false false "1920x1080@60"
+  optimize_hardware "Quiet" "20%"
   if [ "$(supergfxctl -g)" != "Integrated" ]; then
     echo "Not in iGPU mode."
   fi
-  hyprctl reload
-elif [ "$1" = "ac" ]; then
+  ;;
+ac)
   echo "Entering Performance."
   notify "AC"
-  optimize_hyprland 1 1 "1920x1080@144"
+  optimize_hyprland true true "1920x1080@144"
   optimize_hardware "Performance" "100%"
-  hyprctl reload
-else
-  echo "Invalid option."
+  ;;
+*)
+  echo "Usage: $0 {bat|ac}"
   exit 1
-fi
+  ;;
+esac
