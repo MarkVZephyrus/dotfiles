@@ -1,41 +1,115 @@
 /* property: top right bottom left */
 /* ============================================================
-   Waybar stylesheet — Tokyo Night
+   Waybar stylesheet
    ============================================================ */
 
 /* ── Color palette ───────────────────────────────────────────
-   Source: https://github.com/folke/tokyonight.nvim
+   The rules below only use the names defined here (no hex),
+   apart from the logo's brand blue. A theme is one palette
+   block, so swapping the block recolors everything.
+
+   Every theme must define all of these names:
+
+     bg         module surface, tooltip, borders
+     fg         main text on bg
+     text       dark ink for bright fills
+     color0-7   black red green yellow blue magenta cyan white
+     color8-15  the bright versions of color0-7
+     accent1-7  extra theme colors used next to the 16 above
+
+   Where this config uses them:
+
+     bg         module surface, tooltip, borders, logo text
+     fg         media track text, workspaces hover border
+     color0     ink on media icon, media progress, clock
+     color1     media icon, urgent workspace, submap, battery critical
+     color2     visible/active workspace, battery full
+     color3     battery discharging
+     color4     battery charging
+     color5     idle workspace, clock date fill
+     color7     borders, tooltip text, clock fill
+     color8     tray fill, clock hover
+     color11    battery warning
+     color15    media progress fill
+     accent1    audio fill, backlight text
+     accent2    power + kdeconnect text
+     accent4    ink and dark fill: audio, power, kdeconnect, submap, date
+     accent5    language text
+     accent7    backlight fill
+
+   Names not listed are not referenced by a rule yet, but every
+   theme still defines them.
+
+   Switching themes: a theme is a name line plus its @define-color
+   lines. Keep those lines free of inline comments, CSS comments
+   do not nest.
+     active:  the name line is a complete one-line comment
+     stored:  the name line only opens a comment, and a line with
+              the closing marker follows the last @define-color
+   To swap, flip those two spots in the old block and the new one.
    ------------------------------------------------------------ */
-@define-color bg #111111;
-@define-color fg #c0caf5;
-@define-color text       #1a1b26;
 
-@define-color color0  #15161e;   /* black */
-@define-color color1  #f7768e;   /* red */
-@define-color color2  #9ece6a;   /* green */
-@define-color color3  #e0af68;   /* yellow */
-@define-color color4  #7aa2f7;   /* blue */
-@define-color color5  #bb9af7;   /* magenta */
-@define-color color6  #7dcfff;   /* cyan */
-@define-color color7  #a9b1d6;   /* white */
+/* marathon — tokyonight.nvim base (github.com/folke/tokyonight.nvim) + marathon accents */
+/* @define-color bg      #111111;
+@define-color fg      #c0caf5;
+@define-color text    #1a1b26;
 
-@define-color color8  #414868;   /* bright black */
-@define-color color9  #f7768e;   /* bright red */
-@define-color color10 #9ece6a;   /* bright green */
-@define-color color11 #e0af68;   /* bright yellow */
-@define-color color12 #7aa2f7;   /* bright blue */
-@define-color color13 #bb9af7;   /* bright magenta */
-@define-color color14 #7dcfff;   /* bright cyan */
-@define-color color15 #c0caf5;   /* bright white */
+@define-color color0  #15161e;
+@define-color color1  #f7768e;
+@define-color color2  #9ece6a;
+@define-color color3  #e0af68;
+@define-color color4  #7aa2f7;
+@define-color color5  #bb9af7;
+@define-color color6  #7dcfff;
+@define-color color7  #a9b1d6;
 
-/* Marathon */
-@define-color marathon1 #c2fe0b;
-@define-color marathon2 #01ffff;
-@define-color marathon3 #ff0d1a;
-@define-color marathon4 #29324f;
-@define-color marathon5 #59b41d;
-@define-color marathon6 #5200ff;
-@define-color marathon7 #8e8e8e;
+@define-color color8  #414868;
+@define-color color9  #f7768e;
+@define-color color10 #9ece6a;
+@define-color color11 #e0af68;
+@define-color color12 #7aa2f7;
+@define-color color13 #bb9af7;
+@define-color color14 #7dcfff;
+@define-color color15 #c0caf5;
+
+@define-color accent1 #c2fe0b;
+@define-color accent2 #01ffff;
+@define-color accent3 #ff0d1a;
+@define-color accent4 #29324f;
+@define-color accent5 #59b41d;
+@define-color accent6 #5200ff;
+@define-color accent7 #8e8e8e; */
+
+/* Mid Ocean */
+@define-color bg      #1a2950;
+@define-color fg      #dbe1e5;
+@define-color text    #101f45;
+
+@define-color color0  #101f45;
+@define-color color1  #bfcdd9;
+@define-color color2  #C7CFD9;
+@define-color color3  #ebd89b;
+@define-color color4  #909fb8;
+@define-color color5  #93a2bf;
+@define-color color6  #a0d1de;
+@define-color color7  #ccd4de;
+
+@define-color color8  #405176;
+@define-color color9  #eeb7be;
+@define-color color10 #a8d5c5;
+@define-color color11 #eadeb1;
+@define-color color12 #adbac9;
+@define-color color13 #c8c3e7;
+@define-color color14 #b4d9e2;
+@define-color color15 #e8eceb;
+
+@define-color accent1 #e8eceb;
+@define-color accent2 #afe1ed;
+@define-color accent3 #e0ca9d;
+@define-color accent4 #101f45;
+@define-color accent5 #a8d5c5;
+@define-color accent6 #8188b8;
+@define-color accent7 #2d3851;
 
 
 /* ── Global ──────────────────────────────────────────────────*/
@@ -92,7 +166,7 @@ tooltip {
   background: @bg;
   margin: 4px 0 0 0;
   padding: 0px 8px 0 8px;
-  border-radius: 0px; 
+  border-radius: 0px;
 }
 #mpris.progress {
   color: @color0;
@@ -105,16 +179,16 @@ tooltip {
 
 /* ── Audio ───────────────────────────────────────────────────*/
 #wireplumber {
-  background: alpha(@marathon1, .6);
+  background: alpha(@accent1, .6);
   margin: 4px 4px 0 4px;
-  color: @marathon4;
-  border: 1px solid @marathon4;
+  color: @accent4;
+  border: 1px solid @accent4;
 }
 
 #custom-kdeconnect,
 #custom-power {
-  color: @marathon2;
-  background: alpha(@marathon4, .7);
+  color: @accent2;
+  background: alpha(@accent4, .7);
   border: 1px solid @color7;
 }
 
@@ -179,7 +253,7 @@ tooltip {
 }
 
 #workspaces button:hover,
-#workspaces button.visible:hover, 
+#workspaces button.visible:hover,
 #workspaces button.active:hover,
 #workspaces button.urgent:hover{
   opacity: .5;
@@ -191,9 +265,9 @@ tooltip {
 }
 
 #submap {
-  color: @marathon4;
+  color: @accent4;
   background: @color1;
-  border: 1px solid @marathon4;
+  border: 1px solid @accent4;
   font-size: 15px;
   border-radius: 15px ;
   margin: 6px 4px 2px 0;
@@ -201,14 +275,14 @@ tooltip {
 }
 
 #language {
-  color: @marathon5;
+  color: @accent5;
   padding: 0 8px 0 8px;
 }
 
 #custom-backlight {
   margin: 4px 0 0 0;
-  color: @marathon1;
-  background: alpha(@marathon7, .5);
+  color: @accent1;
+  background: alpha(@accent7, .5);
   border: 1px solid @bg;
   border-radius: 8px 0 0 8px;
 }
@@ -246,7 +320,7 @@ tooltip {
 
 /* ── Clock ───────────────────────────────────────────────────*/
 #clock.date {
-  color: @marathon4;
+  color: @accent4;
   background: @color5;
   margin: 4px 3px 0 0;
   border-radius: 8px 0 0 8px;

@@ -1,0 +1,503 @@
+#!/usr/bin/env bash
+# power-helper - the root half of power.sh (ASUS FX507ZE, Arch + Hyprland)
+#
+# Installed to /usr/local/libexec/power-helper (root:root 0755) by `power.sh setup`
+# and reachable through ONE sudoers rule that only allows the fixed arguments below.
+# Never make this file user-writable: it runs as root.
+#
+#   power-helper bat       CPU / PCIe / USB / audio / Wi-Fi / SATA / sysctl power saving
+#   power-helper ac        undo all of the above (snapshots restored, explicit AC values)
+#   power-helper gpu-off   stop GPU daemons, unload nvidia, runtime-suspend the dGPU (D3cold)
+#   power-helper gpu-on    wake the dGPU, load nvidia, re-trigger DRM udev events
+#   power-helper rescan    re-send DRM udev events for the dGPU (HDMI hot-plug nudge)
+#   power-helper status    root-only diagnostics (GPU holders, package C-states, ...)
+#
+# Optional overrides live in /etc/power-helper.conf (must be root-owned and not
+# group/other-writable). Every knob below can be set there.
+
+set -uo pipefail
+umask 022
+
+# ---------- paths (test hook: only honoured when NOT root) ----------
+SYS=/sys PROC=/proc RUN=/run/power-helper CONF=/etc/power-helper.conf TEST=0
+if [ "$(id -u)" -ne 0 ] && [ -n "${POWER_TEST_ROOT:-}" ]; then
+  SYS=$POWER_TEST_ROOT/sys PROC=$POWER_TEST_ROOT/proc
+  RUN=$POWER_TEST_ROOT/run/power-helper CONF=$POWER_TEST_ROOT/etc/power-helper.conf TEST=1
+fi
+CPU=$SYS/devices/system/cpu
+
+# ---------- knobs (battery side) ----------
+BAT_PCORES_OFF=1         # offline P-core threads -> E-cores only (cpu0 cannot be offlined)
+BAT_NO_TURBO=1           # intel_pstate no_turbo
+BAT_EPP=power            # energy_performance_preference
+BAT_PL1_W=6              # RAPL sustained package limit in whole watts   (0 = leave RAPL alone)
+BAT_PL2_W=10             # RAPL burst package limit in whole watts
+BAT_PL_WINDOW_S=8        # PL1 averaging window in seconds
+BAT_IGPU_MAX_MHZ=700     # i915 max GT frequency                         (0 = leave alone)
+BAT_ASPM=powersupersave  # pcie_aspm policy
+BAT_PCI_RUNTIME_PM=1     # power/control=auto on every PCI device
+PCI_PM_DENY=""           # space separated PCI addresses to never touch
+BAT_USB_AUTOSUSPEND=1    # autosuspend USB devices except HID / Bluetooth
+USB_KEEP_ON_DRIVERS="btusb"   # interface drivers that must never autosuspend
+BAT_AUDIO_SAVE=1         # snd_hda_intel power_save seconds              (0 = leave alone)
+BAT_WIFI_PS=1            # iw power_save on
+BAT_SATA=med_power_with_dipm
+BAT_WRITEBACK_CS=1500    # vm.dirty_writeback_centisecs                  (0 = leave alone)
+BAT_NMI_WATCHDOG=0       # kernel.nmi_watchdog                           (empty = leave alone)
+# ---------- knobs (AC side) ----------
+AC_EPP=balance_performance
+# ---------- knobs (dGPU) ----------
+GPU_PCI=""                         # empty = auto-detect the NVIDIA display device
+GPU_UNLOAD_MODULES=1               # 1 = rmmod nvidia on gpu-off, modprobe on gpu-on
+GPU_UNLOAD_ORDER="nvidia_drm nvidia_modeset nvidia_uvm nvidia"
+GPU_LOAD_ORDER="nvidia nvidia_modeset nvidia_uvm nvidia_drm"
+GPU_STOP_UNITS="nvidia-persistenced.service nvidia-powerd.service"  # keep the GPU awake
+GPU_SUSPEND_WAIT_S=12
+
+if [ -f "$CONF" ]; then
+  if [ "$TEST" = 1 ]; then
+    # shellcheck disable=SC1090
+    . "$CONF"
+  else
+    read -r _own _mode < <(stat -c '%u %a' "$CONF")
+    if [ "$_own" = 0 ] && [ $((8#$_mode & 8#022)) -eq 0 ]; then
+      # shellcheck disable=SC1090
+      . "$CONF"
+    else
+      echo "power-helper: ignoring $CONF (must be root-owned, not group/other-writable)" >&2
+    fi
+  fi
+fi
+
+log() { echo "power-helper: $*"; }
+warn() { echo "power-helper: WARNING: $*" >&2; }
+rd() { local v; { read -r v <"$1"; } 2>/dev/null && printf '%s' "$v" || printf -- '-'; }
+
+# best-effort sysfs write; silent if the file does not exist
+w() {
+  local err
+  [ -e "$1" ] || return 1
+  if ! err=$({ printf '%s\n' "$2" >"$1"; } 2>&1); then
+    err=${err##*: }
+    warn "cannot write '$2' to $1 (${err:-failed})"
+    return 1
+  fi
+}
+
+# ---------- snapshots: remember a value once, put it back on `ac` ----------
+SNAP=$RUN/snap
+mkdir -p "$SNAP" || { echo "power-helper: cannot create $SNAP" >&2; exit 1; }
+exec 8>"$RUN/lock"
+flock -w 30 8 || { warn "another power-helper run is stuck"; exit 1; }
+
+snap_key() { printf '%s' "$1" | md5sum | cut -c1-16; }
+snap() { # snap FILE - store "path\nvalue" once; later calls are no-ops until restored
+  local f=$1 k
+  [ -r "$f" ] || return 1
+  k=$(snap_key "$f")
+  [ -e "$SNAP/$k" ] && return 0
+  { printf '%s\n' "$f"; head -n1 "$f"; } >"$SNAP/$k" 2>/dev/null
+}
+# snapshot, then write; if the write is refused the snapshot is dropped again (nothing to restore)
+snap_w() {
+  local fresh=0 k
+  k=$(snap_key "$1")
+  [ -e "$SNAP/$k" ] || fresh=1
+  snap "$1" || return 1
+  w "$1" "$2" && return 0
+  [ "$fresh" = 1 ] && rm -f "$SNAP/$k"
+  return 1
+}
+
+restore_snaps() {
+  local f path v
+  for f in "$SNAP"/*; do
+    [ -e "$f" ] || continue
+    { read -r path; read -r v; } <"$f"
+    rm -f "$f"
+    in_gpu_ctl "$path" && continue
+    if [[ $v == *\[*\]* ]]; then v=${v#*\[}; v=${v%%\]*}; fi  # "default [powersave] ..." style
+    w "$path" "$v"
+  done
+}
+
+# ---------- dGPU discovery ----------
+GPU_ADDR="" GPU_CHAIN=()
+detect_gpu() {
+  local d v c real p
+  GPU_ADDR=${GPU_PCI:-} GPU_CHAIN=()
+  # cardwire's integrated mode hides the device's sysfs attributes (vendor, class, ...), so besides
+  # the attribute scan there are fallbacks: address cached from an unblocked run, the bound driver,
+  # and the FX507ZE default slot
+  [ -z "$GPU_ADDR" ] && [ -r "$RUN/gpu_addr" ] && read -r GPU_ADDR <"$RUN/gpu_addr"
+  if [ -z "$GPU_ADDR" ]; then
+    for d in "$SYS"/bus/pci/devices/*; do
+      { read -r v <"$d/vendor"; } 2>/dev/null || continue
+      { read -r c <"$d/class"; } 2>/dev/null || continue
+      if [ "$v" = 0x10de ] && [[ $c == 0x03* ]]; then GPU_ADDR=${d##*/}; break; fi
+    done
+  fi
+  if [ -z "$GPU_ADDR" ]; then
+    for d in "$SYS"/bus/pci/drivers/nvidia/0000:*; do
+      [ -e "$d" ] && { GPU_ADDR=${d##*/}; break; }
+    done
+  fi
+  if [ -z "$GPU_ADDR" ] && [ -e "$SYS/bus/pci/devices/0000:01:00.0" ]; then
+    v=$(rd "$SYS/bus/pci/devices/0000:01:00.0/vendor")
+    if [ "$v" = - ] || [ "$v" = 0x10de ]; then GPU_ADDR=0000:01:00.0; fi
+  fi
+  [ -n "$GPU_ADDR" ] || return 1
+  [ -e "$SYS/bus/pci/devices/$GPU_ADDR" ] || return 1
+  echo "$GPU_ADDR" >"$RUN/gpu_addr" 2>/dev/null
+  # every function of the slot (VGA + HDMI audio + ...), then every parent bridge:
+  # D3cold needs the whole chain on runtime PM, not just 01:00.0
+  for d in "$SYS/bus/pci/devices/${GPU_ADDR%.*}".*; do GPU_CHAIN+=("${d##*/}"); done
+  real=$(readlink -f "$SYS/bus/pci/devices/$GPU_ADDR") || return 0
+  p=${real%/*}
+  while [[ ${p##*/} =~ ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$ ]]; do
+    GPU_CHAIN+=("${p##*/}")
+    p=${p%/*}
+  done
+  return 0
+}
+
+in_gpu_chain() { local a; for a in "${GPU_CHAIN[@]}"; do [ "$a" = "$1" ] && return 0; done; return 1; }
+in_gpu_ctl() { local a; for a in "${GPU_CHAIN[@]}"; do [[ $1 == */devices/$a/power/control ]] && return 0; done; return 1; }
+gpu_ctl() { local a; for a in "${GPU_CHAIN[@]}"; do w "$SYS/bus/pci/devices/$a/power/control" "$1"; done; }
+gpu_rt() { rd "$SYS/bus/pci/devices/$GPU_ADDR/power/runtime_status"; }
+
+wait_runtime() { # wait_runtime STATE SECONDS
+  local i n=$(($2 * 4))
+  for ((i = 0; i < n; i++)); do
+    [ "$(gpu_rt)" = "$1" ] && return 0
+    sleep 0.25
+  done
+  return 1
+}
+
+gpu_holders() { # "pid comm node" for every process that has a dGPU node open
+  local nodes=() d fd tgt n pid
+  for d in "$SYS/bus/pci/devices/$GPU_ADDR"/drm/*; do [ -e "$d" ] && nodes+=("/dev/dri/${d##*/}"); done
+  nodes+=(/dev/nvidia*)
+  for fd in "$PROC"/[0-9]*/fd/*; do
+    tgt=$(readlink "$fd" 2>/dev/null) || continue
+    for n in "${nodes[@]}"; do
+      [ "$tgt" = "$n" ] || continue
+      pid=${fd#"$PROC"/}
+      pid=${pid%%/*}
+      printf '%s %s %s\n' "$pid" "$(rd "$PROC/$pid/comm")" "$n"
+    done
+  done | sort -u
+}
+
+# same format as power.sh's dgpu_line; also cached in $RUN for when cardwire hides the sysfs files
+gpu_state_line() {
+  printf '%s (%s) usage=%s control=%s' "$(gpu_rt)" "$(rd "$SYS/bus/pci/devices/$GPU_ADDR/power_state")" \
+    "$(rd "$SYS/bus/pci/devices/$GPU_ADDR/power/runtime_usage")" "$(rd "$SYS/bus/pci/devices/$GPU_ADDR/power/control")"
+}
+gpu_report() { gpu_state_line >"$RUN/gpu_state" 2>/dev/null; printf 'dGPU %s: %s\n' "$GPU_ADDR" "$(gpu_state_line)"; }
+holders_cache() { gpu_holders >"$RUN/gpu_holders" 2>/dev/null; }
+
+gpu_off() {
+  local u m
+  detect_gpu || { warn "no NVIDIA dGPU found"; return 0; }
+  for u in $GPU_STOP_UNITS; do
+    if systemctl is-active --quiet "$u" 2>/dev/null; then
+      if systemctl stop "$u"; then echo "$u" >>"$RUN/stopped_units"; else warn "could not stop $u"; fi
+    fi
+  done
+  if [ "$GPU_UNLOAD_MODULES" = 1 ]; then
+    for m in $GPU_UNLOAD_ORDER; do
+      [ -d "$SYS/module/$m" ] || continue
+      if ! modprobe -r "$m" 2>/dev/null; then
+        warn "cannot unload $m (still in use); falling back to runtime PM only"
+        gpu_holders | sed 's/^/  holder: /' >&2
+        break
+      fi
+    done
+  fi
+  gpu_ctl auto
+  if wait_runtime suspended "$GPU_SUSPEND_WAIT_S"; then
+    : >"$RUN/gpu_holders"
+    log "$(gpu_report)"
+    return 0
+  fi
+  holders_cache
+  warn "dGPU did not suspend within ${GPU_SUSPEND_WAIT_S}s: $(gpu_report)"
+  sed 's/^/  holder: /' "$RUN/gpu_holders" >&2
+  [ -s "$RUN/gpu_holders" ] || warn "no process holds a dGPU node: look at the audio function, a driver that stays loaded, or run 'power.sh doctor'"
+  if grep -qi hyprland "$RUN/gpu_holders" 2>/dev/null; then
+    warn "Hyprland itself has the dGPU open (it grabbed it while cardwire was in hybrid mode): only a log out releases it"
+  fi
+  return 1
+}
+
+gpu_on() {
+  local m u preloaded=0
+  detect_gpu || { warn "no NVIDIA dGPU found"; return 0; }
+  gpu_ctl on
+  wait_runtime active 6 || warn "dGPU still not active after 6s"
+  if [ "$GPU_UNLOAD_MODULES" = 1 ]; then
+    [ -d "$SYS/module/nvidia_drm" ] && preloaded=1
+    for m in $GPU_LOAD_ORDER; do
+      [ -d "$SYS/module/$m" ] || modprobe "$m" 2>/dev/null || warn "modprobe $m failed"
+    done
+    udevadm settle --timeout=5 2>/dev/null || true
+  fi
+  # a freshly loaded driver already produced real udev "add" events; if it was
+  # loaded all along, nudge Hyprland with synthetic ones
+  [ "$preloaded" = 1 ] && drm_rescan add
+  if [ -r "$RUN/stopped_units" ]; then
+    while read -r u; do systemctl start "$u" 2>/dev/null || warn "could not restart $u"; done <"$RUN/stopped_units"
+    rm -f "$RUN/stopped_units"
+  fi
+  log "$(gpu_report)"
+}
+
+drm_rescan() { # drm_rescan [add]  -> udev events for the dGPU's cards and connectors
+  local c
+  detect_gpu || return 0
+  command -v udevadm >/dev/null || return 0
+  for c in "$SYS/bus/pci/devices/$GPU_ADDR"/drm/card*; do
+    [ -e "$c" ] || continue
+    [ "${1:-}" = add ] && udevadm trigger --action=add "$c" 2>/dev/null
+    udevadm trigger --action=change "$c" 2>/dev/null
+    for c2 in "$c"/card*-*; do [ -e "$c2" ] && udevadm trigger --action=change "$c2" 2>/dev/null; done
+  done
+  udevadm settle --timeout=3 2>/dev/null || true
+}
+
+# ---------- CPU ----------
+expand_cpus() { # "0-5,8" -> one cpu number per line
+  local part parts
+  IFS=, read -ra parts <<<"$1"
+  for part in "${parts[@]}"; do
+    case $part in
+    *-*) seq "${part%-*}" "${part#*-}" ;;
+    '') ;;
+    *) echo "$part" ;;
+    esac
+  done
+}
+
+set_epp() {
+  local f
+  for f in "$CPU"/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [ -e "$f" ] && w "$f" "$1"
+  done
+}
+
+cpus_online_all() {
+  local f
+  for f in "$CPU"/cpu[0-9]*/online; do
+    [ -e "$f" ] || continue
+    [ "$(rd "$f")" = 0 ] && w "$f" 1
+  done
+  return 0
+}
+
+cpu_bat() {
+  local n
+  if [ "$BAT_PCORES_OFF" = 1 ] && [ -r "$SYS/devices/cpu_core/cpus" ] && [ -r "$SYS/devices/cpu_atom/cpus" ]; then
+    while read -r n; do
+      [ "$n" = 0 ] && continue # cpu0 has no online switch on most kernels
+      w "$CPU/cpu$n/online" 0
+    done < <(expand_cpus "$(rd "$SYS/devices/cpu_core/cpus")")
+  fi
+  [ "$BAT_NO_TURBO" = 1 ] && w "$CPU/intel_pstate/no_turbo" 1
+  snap_w "$CPU/intel_pstate/hwp_dynamic_boost" 0
+  set_epp "$BAT_EPP"
+}
+
+rapl_bat() {
+  [ "${BAT_PL1_W:-0}" -gt 0 ] 2>/dev/null || return 0
+  local dom c name
+  for dom in "$SYS/class/powercap/intel-rapl:0" "$SYS/class/powercap/intel-rapl-mmio:0"; do
+    [ -d "$dom" ] || continue
+    for c in 0 1; do
+      { read -r name <"$dom/constraint_${c}_name"; } 2>/dev/null || continue
+      case $name in
+      long_term)
+        snap_w "$dom/constraint_${c}_power_limit_uw" $((BAT_PL1_W * 1000000))
+        snap_w "$dom/constraint_${c}_time_window_us" $((BAT_PL_WINDOW_S * 1000000))
+        ;;
+      short_term)
+        snap_w "$dom/constraint_${c}_power_limit_uw" $((BAT_PL2_W * 1000000))
+        ;;
+      esac
+    done
+  done
+}
+
+igpu_bat() {
+  [ "${BAT_IGPU_MAX_MHZ:-0}" -gt 0 ] 2>/dev/null || return 0
+  local c
+  for c in "$SYS"/class/drm/card[0-9]*; do
+    [ -e "$c/gt_max_freq_mhz" ] || continue
+    [ "$(rd "$c/device/vendor")" = 0x8086 ] || continue
+    snap_w "$c/gt_max_freq_mhz" "$BAT_IGPU_MAX_MHZ"
+  done
+}
+
+# ---------- buses and peripherals ----------
+pci_bat() {
+  [ "$BAT_PCI_RUNTIME_PM" = 1 ] || return 0
+  local d a
+  for d in "$SYS"/bus/pci/devices/*; do
+    a=${d##*/}
+    in_gpu_chain "$a" && continue # gpu_off owns these
+    [[ " $PCI_PM_DENY " == *" $a "* ]] && continue
+    snap_w "$d/power/control" auto
+  done
+}
+
+usb_keep_on() { # usb_keep_on DEVDIR -> 0 if the device must stay awake
+  local d=$1 n i cls drv k
+  n=${d##*/}
+  [ "$(rd "$d/bDeviceClass")" = e0 ] && return 0
+  for i in "$d/$n":*; do
+    [ -d "$i" ] || continue
+    cls=$(rd "$i/bInterfaceClass")
+    if [ "$cls" = 03 ] || [ "$cls" = e0 ]; then return 0; fi
+    drv=$(readlink "$i/driver" 2>/dev/null) || continue
+    drv=${drv##*/}
+    for k in $USB_KEEP_ON_DRIVERS; do [ "$drv" = "$k" ] && return 0; done
+  done
+  return 1
+}
+
+usb_bat() {
+  [ "$BAT_USB_AUTOSUSPEND" = 1 ] || return 0
+  local d n
+  for d in "$SYS"/bus/usb/devices/*; do
+    n=${d##*/}
+    [[ $n == *:* ]] && continue
+    [ -e "$d/power/control" ] || continue
+    if usb_keep_on "$d"; then
+      w "$d/power/control" on
+    else
+      w "$d/power/autosuspend_delay_ms" 2000
+      w "$d/power/control" auto
+    fi
+  done
+}
+
+# AC: everything awake again (also undoes autosuspend that was set at boot by something else)
+usb_ac() {
+  local d n
+  for d in "$SYS"/bus/usb/devices/*; do
+    n=${d##*/}
+    [[ $n == *:* ]] && continue
+    w "$d/power/control" on
+  done
+}
+
+audio_bat() {
+  [ "${BAT_AUDIO_SAVE:-0}" -gt 0 ] 2>/dev/null || return 0
+  local p=$SYS/module/snd_hda_intel/parameters
+  snap_w "$p/power_save" "$BAT_AUDIO_SAVE"
+  snap_w "$p/power_save_controller" Y
+}
+
+sata_bat() {
+  local f
+  for f in "$SYS"/class/scsi_host/host*/link_power_management_policy; do
+    [ -e "$f" ] && snap_w "$f" "$BAT_SATA"
+  done
+}
+
+sysctl_bat() {
+  [ "${BAT_WRITEBACK_CS:-0}" -gt 0 ] 2>/dev/null && snap_w "$PROC/sys/vm/dirty_writeback_centisecs" "$BAT_WRITEBACK_CS"
+  [ -n "${BAT_NMI_WATCHDOG:-}" ] && snap_w "$PROC/sys/kernel/nmi_watchdog" "$BAT_NMI_WATCHDOG"
+  return 0
+}
+
+wifi_ifaces() { local d; for d in "$SYS"/class/net/*/wireless; do [ -d "$d" ] && { d=${d%/wireless}; echo "${d##*/}"; }; done; }
+
+wifi_bat() {
+  [ "$BAT_WIFI_PS" = 1 ] && command -v iw >/dev/null || return 0
+  local i cur
+  for i in $(wifi_ifaces); do
+    if [ ! -e "$RUN/wifi_$i" ]; then
+      cur=$(iw dev "$i" get power_save 2>/dev/null | awk '/Power save/ {print $3}')
+      echo "${cur:-off}" >"$RUN/wifi_$i"
+    fi
+    iw dev "$i" set power_save on 2>/dev/null || warn "iw power_save on failed for $i"
+  done
+}
+
+wifi_ac() {
+  command -v iw >/dev/null || return 0
+  local f i orig
+  for f in "$RUN"/wifi_*; do
+    [ -e "$f" ] || continue
+    i=${f##*/wifi_}
+    read -r orig <"$f"
+    iw dev "$i" set power_save "${orig:-off}" 2>/dev/null || true
+    rm -f "$f"
+  done
+}
+
+# ---------- modes ----------
+bat_all() {
+  detect_gpu
+  aspm=$SYS/module/pcie_aspm/parameters/policy
+  cpu_bat
+  rapl_bat
+  igpu_bat
+  [ -e "$aspm" ] && snap_w "$aspm" "$BAT_ASPM"
+  pci_bat
+  usb_bat
+  audio_bat
+  sata_bat
+  sysctl_bat
+  wifi_bat
+  log "battery tuning applied ($(wc -l < <(ls "$SNAP")) values snapshotted)"
+}
+
+ac_all() {
+  detect_gpu
+  cpus_online_all
+  [ "$BAT_NO_TURBO" = 1 ] && w "$CPU/intel_pstate/no_turbo" 0
+  set_epp "$AC_EPP"
+  restore_snaps
+  usb_ac
+  wifi_ac
+  log "AC tuning applied"
+}
+
+status() {
+  local a m
+  detect_gpu || { echo "no NVIDIA dGPU found"; return 0; }
+  echo "dGPU $GPU_ADDR, PM chain: ${GPU_CHAIN[*]}"
+  for a in "${GPU_CHAIN[@]}"; do
+    printf '  %-14s control=%-5s status=%-9s usage=%-3s state=%s\n' "$a" \
+      "$(rd "$SYS/bus/pci/devices/$a/power/control")" "$(rd "$SYS/bus/pci/devices/$a/power/runtime_status")" \
+      "$(rd "$SYS/bus/pci/devices/$a/power/runtime_usage")" "$(rd "$SYS/bus/pci/devices/$a/power_state")"
+  done
+  echo "nvidia modules: $(awk '/^nvidia/ {printf "%s(used %s) ", $1, $3}' "$PROC/modules" 2>/dev/null)"
+  echo "processes holding the dGPU:"
+  m=$(gpu_holders)
+  echo "${m:-  (none)}" | sed 's/^/  /'
+  for a in "$PROC"/driver/nvidia/gpus/*/power; do [ -r "$a" ] && { echo "$a:"; sed 's/^/  /' "$a"; }; done
+  [ -r "$PROC/driver/nvidia/params" ] && grep -i 'DynamicPower\|EnableGpuFirmware\|PreserveVideoMemory' "$PROC/driver/nvidia/params" | sed 's/^/  param /'
+  for m in $GPU_STOP_UNITS; do printf '  unit %-28s %s\n' "$m" "$(systemctl is-active "$m" 2>/dev/null)"; done
+  if [ -r "$SYS/kernel/debug/pmc_core/package_cstate_show" ]; then
+    echo "package C-state residency:"
+    sed 's/^/  /' "$SYS/kernel/debug/pmc_core/package_cstate_show"
+  fi
+  echo "snapshots held: $(ls "$SNAP" 2>/dev/null | wc -l)"
+}
+
+case ${1:-} in
+bat) bat_all ;;
+ac) ac_all ;;
+gpu-off) gpu_off ;;
+gpu-on) gpu_on ;;
+rescan) drm_rescan add ;;
+status) status ;;
+*)
+  echo "Usage: $0 {bat|ac|gpu-off|gpu-on|rescan|status}" >&2
+  exit 2
+  ;;
+esac

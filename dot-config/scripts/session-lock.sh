@@ -55,7 +55,7 @@ hyprland)
       exit 1
     fi
   elif [[ "$action" == "logout" ]]; then
-    hyprctl dispatch exit
+    hyprctl dispatch "hl.dsp.exit()"
   fi
   ;;
 *)

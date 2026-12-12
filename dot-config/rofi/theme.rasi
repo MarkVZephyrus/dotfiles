@@ -36,8 +36,8 @@ color15: #c0caf5;
 window {
     anchor:     south;
     location:   south;
-    width:      20%;
-    padding:    9px;
+    width:      10%;
+    margin: 0 0px 4px 0;
     children:   [ horibox ];
 }
 horibox {

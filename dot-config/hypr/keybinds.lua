@@ -132,6 +132,8 @@ hl.define_submap("󰠠", function()
   hl.bind("S", hl.dsp.submap("reset"))
   hl.bind("B", hl.dsp.exec_cmd("~/.config/scripts/power.sh bat"))
   hl.bind("B", hl.dsp.submap("reset"))
+  hl.bind("Z", hl.dsp.submap(""))
+  hl.bind("Z", hl.dsp.submap("reset"))
   hl.bind("SHIFT + B", hl.dsp.exec_cmd("~/.config/scripts/power.sh ac"))
   hl.bind("SHIFT + B", hl.dsp.submap("reset"))
   hl.bind("SHIFT + H",
@@ -205,3 +207,15 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tr
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 hl.bind("XF86Launch3", hl.dsp.exec_cmd("~/.config/scripts/asus.sh"), { locked = true })
+
+-- Laptop monitor lid swicth
+hl.bind("switch:on:Lid Switch", function()
+  -- only disable the panel if another screen is active
+  if #hl.get_monitors() > 1 then
+    hl.monitor({ output = "eDP-2", disabled = true })
+  end
+end, { locked = true })
+
+hl.bind("switch:off:Lid Switch", function()
+  hl.monitor({ output = "eDP-2", disabled = false, mode = "1920x1080@144", position = "-1920x0", scale = 1 })
+end, { locked = true })

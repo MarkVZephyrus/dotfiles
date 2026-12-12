@@ -17,7 +17,7 @@
 }
 
 window {
-    location:   south east;
+    location:   south;
     width:      300;
     margin: 0 4px 4px 0;
     children: [ listview, inputbar];

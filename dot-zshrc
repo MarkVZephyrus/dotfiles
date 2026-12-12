@@ -120,7 +120,7 @@ _fzf_comprun() {
 }
 
 # BAT
-export BAT_THEME=tokyonight_night
+# export BAT_THEME=tokyonight_night
 
 # ZOXIDE
 eval "$(zoxide init zsh)"
@@ -141,3 +141,19 @@ if [ -n "$XAUTHORITY" ] && [ "$XAUTHORITY" != "$HOME/.Xauthority_live" ]; then
 fi
 
 bindkey -v
+
+# >>> juliaup initialize >>>
+
+# !! Contents within this block are managed by juliaup !!
+
+path=("${HOME}/.juliaup/bin" "${HOME}/.ghcup/env" $path)
+export PATH
+# Tab completion for juliaup and julia channel selection
+[ -f "${HOME}/.julia/juliaup/completions/zsh.zsh" ] && source "${HOME}/.julia/juliaup/completions/zsh.zsh"
+
+# <<< juliaup initialize <<<
+
+[ -f "/home/mayank/.ghcup/env" ] && . "/home/mayank/.ghcup/env" # ghcup-env
+
+# Unity CLI
+case ":${PATH}:" in *:"$HOME/.local/bin":*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac

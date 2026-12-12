@@ -66,14 +66,14 @@
     "format": "{}",
     "exec": "~/.config/scripts/polybar/power.sh",
     "on-click": "~/.config/scripts/polybar/power.sh next",
-    "interval": 10,
+    "interval": 1,
     "tooltip": false
   },
   "custom/kdeconnect": {
     "format": "{}",
     "exec": "~/.config/scripts/polybar/kdeconnect.sh",
     "on-click": "kdeconnect-app",
-    "interval": 20
+    "interval": 10
   },
   "tray": {
     "icon-size": 14,
