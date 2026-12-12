@@ -6,7 +6,7 @@ This is my minimal Hyprland setup. Uses Mid Ocean by Fredrick Judd Waugh as back
 ![ss1](assets/nvim.png)
 ![ss1](assets/lockscreen-1.png)
 ![ss1](assets/sddm-1.png)
-the neovim config is at [maykashyap/nvim](github.com/maykashyap/nvim).
+the neovim config is at [maykashyap/nvim](https://github.com/maykashyap/nvim).
 
 ## Install
 GNU Stow is being used so after cloning this repo,
