@@ -127,7 +127,7 @@ PanelWindow {
     // ════════════════════════════════════════════════════════
     Row {
         id: left
-        x: 4
+        x: 8
         y: 4
         spacing: 4
 
@@ -315,7 +315,7 @@ PanelWindow {
     Row {
         id: right
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: 8
         y: 4
         spacing: 4
         layoutDirection: Qt.LeftToRight
@@ -332,7 +332,7 @@ PanelWindow {
             border { width: 1; color: Theme.accent4 }
             leftRadius: 15
             rightRadius: 15
-            padRight: 12
+            padRight: 8
         }
 
         // keyboard layout
@@ -392,7 +392,8 @@ PanelWindow {
 
         // logo
         Pill {
-            y: 2
+            x: 0
+            y: 0
             height: Theme.pillHeight - 2
             text: "󰣇"
             fontSize: 15

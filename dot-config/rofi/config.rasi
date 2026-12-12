@@ -15,5 +15,5 @@ configuration {
 entry {
   cursor-width: 0;
   placeholder-color: #888888;
-  placeholder: "Search";
+  placeholder: "Make it count";
 }

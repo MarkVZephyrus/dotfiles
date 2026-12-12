@@ -67,10 +67,10 @@ hl.window_rule({
 hl.window_rule({
   match = {
     class = "zen",
-    title = "^(Opening)$",
+    title = "^Opening .*",
   },
   float = true,
-  size = "800 500",
+  size = "600 350",
   center = true,
   fullscreen_state = "0 0",
   suppress_event = "maximize",

@@ -1,10 +1,11 @@
 * {
-    bg0:     #111111;
-    bg1:     #15161e;
-    fg0:     #a9b1d6;
+    bg0:     #101f45;
+    bg1:     #222222;
+    fg0:     #dbe1e5;
 
-    accent-color:     #7dcfff;
-    urgent-color:     #f7768e;
+    accent-color:     #a0d1de;
+    accent-color-2:   #a8d5c5;
+    urgent-color:     #eeb7be;
 
     background-color:   transparent;
     text-color:         @fg0;
@@ -13,20 +14,21 @@
     padding:    0;
     spacing:    4;
 
-    border-radius: 10px;
+    border-radius: 0px;
 }
 
 window {
     location:   south;
-    width:      300;
-    margin: 0 4px 4px 0;
+    width:      30%;
+    margin: 0px 0px 0px 0px;
     children: [ listview, inputbar];
-
-    background-color:   transparent;
+    background-color: #ffffff01;
+    border-radius: 10px;
+    padding: 10px;
 }
 
 inputbar {
-    background-color:   transparent;
+    padding: 10px 0px 0 0;
 }
 
 prompt, entry, element-icon, element-text {
@@ -34,35 +36,35 @@ prompt, entry, element-icon, element-text {
 }
 entry {
     text-color: @bg0;
-    background-color: #c0caf5;
+    background-color: #bfcdd9;
     border: 0px;
     border-color: @bg1;
     margin: 0 -10 0 0;
-    padding: 16px;
+    padding: 0 0px 0 0px;
+    horizontal-align: 0.5;
 }
 prompt {
-    padding:   16px; 
-    background-color: #bb9af7;
+    padding:   10px;
+    background-color: @accent-color-2;
     text-color: @bg0;
     border: 0px;
     border-color: @bg1;
 }
 
 textbox {
-    padding:  8px;
+    padding:  0px;
 }
 
 listview {
     padding:    0;
-    margin: 0 0 0 55px;
-    lines:      8;
-    columns:    1;
-    spacing:    0;
+    margin: 0 0 0 0;
+    lines:      5;
+    columns:    3;
+    spacing:    7;
     reverse: true;
 
-    fixed-height:   false;
-    border-radius: 10px;
-    border: 2px;
+    border-radius: 5px;
+    border: 0px;
     border-color: @accent-color;
 }
 
@@ -70,7 +72,7 @@ element {
     spacing:    8px;
     padding:    10px 8px 10px 13px;
     background-color:   @bg1;
-    border-radius: 0px;
+    border-radius: 10px;
 }
 
 element normal normal {
@@ -99,8 +101,8 @@ element selected urgent {
 }
 
 element-icon {
-    padding: 0px 0px 0px 5px;
-    size:   0.7em;
+    padding: 0px 0px 0px 0px;
+    size:   0.5em;
 }
 
 element-text {

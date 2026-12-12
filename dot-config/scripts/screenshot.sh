@@ -1,19 +1,33 @@
-#!/bin/sh
-# Use the current timestamp as the unique filename of the screenshot.
-FILE_PATH="/home/$USER/Pictures/Screenshots/ss_$(date -u +'%Y%m%d-%H%M%S').png"
-TMP_FILE_PATH="/var/tmp/ss_$(date -u +'%Y%m%d-%H%M%S').png"
+#!/bin/bash
+set -euo pipefail
 
-main() {
-  case $1 in
-  full) grim $TMP_FILE_PATH ;;
-  select) grim -g "$(slurp)" $TMP_FILE_PATH ;;
-  window) grimblast save active $TMP_FILE_PATH ;;
-  screen) grim -o "$(hyprctl monitors -j | jq -r '.[0].name')" $TMP_FILE_PATH ;;
-  esac
+usage() {
+  echo "usage: ${0##*/} {full|select|window|screen}" >&2
+  exit 1
 }
 
-main "$@"
-
-wl-copy <$TMP_FILE_PATH
-notify-send "Screenshot saved" "\nClipboard and Directory." --app-name="Grim" -i $TMP_FILE_PATH
-mv $TMP_FILE_PATH $FILE_PATH
+case ${1:-} in
+full)
+  grim - | swappy -f -
+  ;;
+select)
+  region=$(slurp) || exit 0 # selection cancelled
+  grim -g "$region" - | swappy -f -
+  ;;
+window)
+  region=$(hyprctl activewindow -j |
+    jq -r 'select(.address != null) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
+  [[ -n $region ]] || {
+    notify-send "Screenshot failed" "No active window." --app-name="Grim"
+    exit 1
+  }
+  grim -g "$region" - | swappy -f -
+  ;;
+screen)
+  output=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
+  grim -o "$output" - | swappy -f -
+  ;;
+*)
+  usage
+  ;;
+esac
