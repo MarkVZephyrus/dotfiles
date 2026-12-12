@@ -22,11 +22,11 @@ function vol ()
 }
 function ibl ()
 {
-  xbacklight -set $1
+  ~/.config/scripts/polybar/universal_backlight.sh -i --set $1
 }
-function dbl ()
+function ebl ()
 {
-  ddcutil setvcp 10 $1
+  ~/.config/scripts/polybar/universal_backlight.sh -e --set $1
 }
 function bl (){
   xbacklight -set $1
@@ -67,7 +67,7 @@ function tma() {
     fi
   fi
 }
-alias logout="i3-msg exit"
+alias logout="~/.config/scripts/session-lock.sh logout"
 alias ls="eza --color=always --long --git --icons=always --no-user --no-permissions --all"
 funtion lt(){
   eza --color=always --long --git --icons=always --no-user --all --tree --level $1 --no-permissions
@@ -120,7 +120,7 @@ _fzf_comprun() {
 }
 
 # BAT
-export BAT_THEME=tokyonight_night
+# export BAT_THEME=tokyonight_night
 
 # ZOXIDE
 eval "$(zoxide init zsh)"
@@ -141,3 +141,19 @@ if [ -n "$XAUTHORITY" ] && [ "$XAUTHORITY" != "$HOME/.Xauthority_live" ]; then
 fi
 
 bindkey -v
+
+# >>> juliaup initialize >>>
+
+# !! Contents within this block are managed by juliaup !!
+
+path=("${HOME}/.juliaup/bin" "${HOME}/.ghcup/env" $path)
+export PATH
+# Tab completion for juliaup and julia channel selection
+[ -f "${HOME}/.julia/juliaup/completions/zsh.zsh" ] && source "${HOME}/.julia/juliaup/completions/zsh.zsh"
+
+# <<< juliaup initialize <<<
+
+[ -f "/home/mayank/.ghcup/env" ] && . "/home/mayank/.ghcup/env" # ghcup-env
+
+# Unity CLI
+case ":${PATH}:" in *:"$HOME/.local/bin":*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac

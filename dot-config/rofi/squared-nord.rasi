@@ -1,60 +1,78 @@
-/* ROFI SQUARED THEME USING THE NORD PALETTE  */
-/* Author: Newman Sanchez (https://github.com/newmanls) */
-
 * {
-    bg0:     #111111;
-    bg1:     #15161e;
-    fg0:     #a9b1d6;
+    bg0:     #101f45;
+    bg1:     #222222;
+    fg0:     #dbe1e5;
 
-    accent-color:     #414868;
-    urgent-color:     #f7768e;
+    accent-color:     #a0d1de;
+    accent-color-2:   #a8d5c5;
+    urgent-color:     #eeb7be;
 
     background-color:   transparent;
     text-color:         @fg0;
 
     margin:     0;
     padding:    0;
-    spacing:    0;
+    spacing:    4;
+
+    border-radius: 0px;
 }
 
 window {
-    location:   center;
-    width:      480;
-
-    background-color:   @bg0;
+    location:   south;
+    width:      30%;
+    margin: 0px 0px 0px 0px;
+    children: [ listview, inputbar];
+    background-color: #ffffff01;
+    border-radius: 10px;
+    padding: 10px;
 }
 
 inputbar {
-    spacing:    8px;
-    padding:    8px;
-
-    background-color:   @bg1;
+    padding: 10px 0px 0 0;
 }
 
 prompt, entry, element-icon, element-text {
     vertical-align: 0.5;
 }
-
+entry {
+    text-color: @bg0;
+    background-color: #bfcdd9;
+    border: 0px;
+    border-color: @bg1;
+    margin: 0 -10 0 0;
+    padding: 0 0px 0 0px;
+    horizontal-align: 0.5;
+}
 prompt {
-    text-color: @accent-color;
+    padding:   10px;
+    background-color: @accent-color-2;
+    text-color: @bg0;
+    border: 0px;
+    border-color: @bg1;
 }
 
 textbox {
-    padding:            8px;
-    background-color:   @bg1;
+    padding:  0px;
 }
 
 listview {
-    padding:    4px 0;
-    lines:      8;
-    columns:    1;
+    padding:    0;
+    margin: 0 0 0 0;
+    lines:      5;
+    columns:    3;
+    spacing:    7;
+    reverse: true;
 
-    fixed-height:   false;
+    border-radius: 5px;
+    border: 0px;
+    border-color: @accent-color;
 }
 
 element {
-    padding:    8px;
     spacing:    8px;
+    padding:    10px 8px 10px 13px;
+    background-color:   @bg1;
+    border-radius: 10px;
 }
 
 element normal normal {
@@ -73,11 +91,8 @@ element alternate active {
     text-color: @accent-color;
 }
 
-element selected {
+element selected, element selected normal, element selected active {
     text-color: @bg0;
-}
-
-element selected normal, element selected active {
     background-color:   @accent-color;
 }
 
@@ -86,7 +101,8 @@ element selected urgent {
 }
 
 element-icon {
-    size:   0.8em;
+    padding: 0px 0px 0px 0px;
+    size:   0.5em;
 }
 
 element-text {

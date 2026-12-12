@@ -1,0 +1,348 @@
+/* property: top right bottom left */
+/* ============================================================
+   Waybar stylesheet
+   ============================================================ */
+
+/* ── Color palette ───────────────────────────────────────────
+   The rules below only use the names defined here (no hex),
+   apart from the logo's brand blue. A theme is one palette
+   block, so swapping the block recolors everything.
+
+   Every theme must define all of these names:
+
+     bg         module surface, tooltip, borders
+     fg         main text on bg
+     text       dark ink for bright fills
+     color0-7   black red green yellow blue magenta cyan white
+     color8-15  the bright versions of color0-7
+     accent1-7  extra theme colors used next to the 16 above
+
+   Where this config uses them:
+
+     bg         module surface, tooltip, borders, logo text
+     fg         media track text, workspaces hover border
+     color0     ink on media icon, media progress, clock
+     color1     media icon, urgent workspace, submap, battery critical
+     color2     visible/active workspace, battery full
+     color3     battery discharging
+     color4     battery charging
+     color5     idle workspace, clock date fill
+     color7     borders, tooltip text, clock fill
+     color8     tray fill, clock hover
+     color11    battery warning
+     color15    media progress fill
+     accent1    audio fill, backlight text
+     accent2    power + kdeconnect text
+     accent4    ink and dark fill: audio, power, kdeconnect, submap, date
+     accent5    language text
+     accent7    backlight fill
+
+   Names not listed are not referenced by a rule yet, but every
+   theme still defines them.
+
+   Switching themes: a theme is a name line plus its @define-color
+   lines. Keep those lines free of inline comments, CSS comments
+   do not nest.
+     active:  the name line is a complete one-line comment
+     stored:  the name line only opens a comment, and a line with
+              the closing marker follows the last @define-color
+   To swap, flip those two spots in the old block and the new one.
+   ------------------------------------------------------------ */
+
+/* marathon — tokyonight.nvim base (github.com/folke/tokyonight.nvim) + marathon accents */
+/* @define-color bg      #111111;
+@define-color fg      #c0caf5;
+@define-color text    #1a1b26;
+
+@define-color color0  #15161e;
+@define-color color1  #f7768e;
+@define-color color2  #9ece6a;
+@define-color color3  #e0af68;
+@define-color color4  #7aa2f7;
+@define-color color5  #bb9af7;
+@define-color color6  #7dcfff;
+@define-color color7  #a9b1d6;
+
+@define-color color8  #414868;
+@define-color color9  #f7768e;
+@define-color color10 #9ece6a;
+@define-color color11 #e0af68;
+@define-color color12 #7aa2f7;
+@define-color color13 #bb9af7;
+@define-color color14 #7dcfff;
+@define-color color15 #c0caf5;
+
+@define-color accent1 #c2fe0b;
+@define-color accent2 #01ffff;
+@define-color accent3 #ff0d1a;
+@define-color accent4 #29324f;
+@define-color accent5 #59b41d;
+@define-color accent6 #5200ff;
+@define-color accent7 #8e8e8e; */
+
+/* Mid Ocean */
+@define-color bg      #1a2950;
+@define-color fg      #dbe1e5;
+@define-color text    #101f45;
+
+@define-color color0  #101f45;
+@define-color color1  #bfcdd9;
+@define-color color2  #C7CFD9;
+@define-color color3  #ebd89b;
+@define-color color4  #909fb8;
+@define-color color5  #93a2bf;
+@define-color color6  #a0d1de;
+@define-color color7  #ccd4de;
+
+@define-color color8  #405176;
+@define-color color9  #eeb7be;
+@define-color color10 #a8d5c5;
+@define-color color11 #eadeb1;
+@define-color color12 #adbac9;
+@define-color color13 #c8c3e7;
+@define-color color14 #b4d9e2;
+@define-color color15 #e8eceb;
+
+@define-color accent1 #e8eceb;
+@define-color accent2 #afe1ed;
+@define-color accent3 #e0ca9d;
+@define-color accent4 #101f45;
+@define-color accent5 #a8d5c5;
+@define-color accent6 #8188b8;
+@define-color accent7 #2d3851;
+
+
+/* ── Global ──────────────────────────────────────────────────*/
+* {
+  font-family: "JetBrainsMono Nerd Font";
+}
+
+window#waybar {
+  all: unset;
+}
+
+tooltip {
+  background: @bg;
+  color: @color7;
+}
+
+
+/* ── Shared module base ──────────────────────────────────────
+   All modules share this pattern; override per-module below.
+   ------------------------------------------------------------ */
+#battery,
+#clock,
+#clock.date,
+#mpris.icon,
+#mpris.track,
+#mpris.progress,
+#wireplumber,
+#custom-power,
+#tray,
+#custom-kdeconnect,
+#language,
+#submap,
+#workspaces,
+#custom-logo,
+#custom-backlight {
+  margin: 4px 4px 0 0;
+  background: alpha(@bg, .7);
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 4px 8px;
+  transition: all .3s ease;
+}
+
+/* ── Media player ────────────────────────────────────────────*/
+#mpris.icon {
+  color: @color0;
+  background: @color1;
+  margin: 4px 0 0 4px;
+  padding: 0px 8px 0px 8px;
+  border-radius: 8px 0 0 8px;
+}
+#mpris.track {
+  color: @fg;
+  background: @bg;
+  margin: 4px 0 0 0;
+  padding: 0px 8px 0 8px;
+  border-radius: 0px;
+}
+#mpris.progress {
+  color: @color0;
+  background: alpha(@color15, 0.5);
+  margin: 4px 0 0 0;
+  padding: 0 8px 0 8px;
+  border-radius: 0px 8px 8px 0;
+  border: 1px solid @bg;
+}
+
+/* ── Audio ───────────────────────────────────────────────────*/
+#wireplumber {
+  background: alpha(@accent1, .6);
+  margin: 4px 4px 0 4px;
+  color: @accent4;
+  border: 1px solid @accent4;
+}
+
+#custom-kdeconnect,
+#custom-power {
+  color: @accent2;
+  background: alpha(@accent4, .7);
+  border: 1px solid @color7;
+}
+
+#custom-power {
+  margin: 4px 0 0 0;
+  padding: 0 8px 0 8px;
+  border-radius: 8px 0 0 8px;
+  border-right: none;
+}
+
+#custom-kdeconnect {
+  margin: 4px 0 0 0;
+  padding: 0px 12px 0px 8px;
+  border-left: 1px solid @color7;
+  border-radius: 0 0px 0px 0;
+  border-right: none;
+}
+
+/* ── Tray ────────────────────────────────────────────────────*/
+#tray {
+  background: alpha(@color8, .5);
+  margin: 4px 0px 0px 0px;
+  padding: 0 8px 0 8px;
+  border: 1px solid @color7;
+  border-radius: 0 10px 10px 0;
+}
+
+#tray menu *,
+#tray menu separator {
+  padding: 0 5px;
+  transition: all .3s ease;
+}
+
+/* ── Workspaces ──────────────────────────────────────────────*/
+#workspaces {
+  background: alpha(@bg, .7);
+  margin: 4px 0 0 0;
+  padding: 0 8px 0 6px;
+  border: none;
+  border-radius: 15px;
+  text-shadow: none;
+}
+#workspaces button {
+  all: unset;
+  padding: 0 4px;
+  margin: 0px 2px 0px 2px;
+  color: @color5;
+  font-size: 8px;
+  transition: all .2s ease;
+}
+#workspaces button.visible {
+  color: @color2;
+  font-size: 10px;
+}
+#workspaces button.active {
+  color: @color2;
+  font-size: 15px;
+}
+#workspaces button.urgent {
+  color: @color1;
+  font-size: 15px;
+}
+
+#workspaces button:hover,
+#workspaces button.visible:hover,
+#workspaces button.active:hover,
+#workspaces button.urgent:hover{
+  opacity: .5;
+  transition: opacity .2s ease;
+}
+#workspaces:hover {
+  border: 1px solid @fg;
+  transition: all .2s ease;
+}
+
+#submap {
+  color: @accent4;
+  background: @color1;
+  border: 1px solid @accent4;
+  font-size: 15px;
+  border-radius: 15px ;
+  margin: 6px 4px 2px 0;
+  padding: 0 12px 0 8px;
+}
+
+#language {
+  color: @accent5;
+  padding: 0 8px 0 8px;
+}
+
+#custom-backlight {
+  margin: 4px 0 0 0;
+  color: @accent1;
+  background: alpha(@accent7, .5);
+  border: 1px solid @bg;
+  border-radius: 8px 0 0 8px;
+}
+
+/* ── Battery ─────────────────────────────────────────────────*/
+#battery {
+  border-radius: 0 8px 8px 0;
+  border: 1px solid @bg;
+  border-left: none;
+  color: @bg;
+  transition: color .2s, border-color .2s;
+}
+#battery.discharging {
+  background: @color3;
+}
+#battery.charging {
+  background: @color4;
+}
+#battery.full,
+#battery.plugged {
+  background: @color2;
+}
+#battery.warning:not(.charging) {
+  background: @color11;
+}
+#battery.critical:not(.charging) {
+  background: @color1;
+}
+
+@keyframes blink {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+/* ── Clock ───────────────────────────────────────────────────*/
+#clock.date {
+  color: @accent4;
+  background: @color5;
+  margin: 4px 3px 0 0;
+  border-radius: 8px 0 0 8px;
+}
+
+#clock {
+  color: @color0;
+  background: alpha(@color7, .9);
+  border-radius: 0px 8px 8px 0px;
+  border: 1px solid alpha(@bg, .7);
+}
+#clock.date:hover,
+#clock:hover {
+  color: @color8;
+}
+
+#custom-logo {
+  background:#1793d1;
+  color: @bg;
+  font-size: 15px;
+  margin: 6px 4px 2px 0;
+  padding: 0 10px 0 6px;
+  border: 1px solid @bg;
+  border-radius: 20px;
+}
