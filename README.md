@@ -1,6 +1,6 @@
 # An i3 Arch Linux Tokyonight theme
-![ss1](https://github.com/MarkVZephyrus/dotfiles/blob/master/ss1.png?raw=true)
-![ss2](https://github.com/MarkVZephyrus/dotfiles/blob/master/ss2.png?raw=true)
+![ss1](ss1.png)
+![ss2](ss2.png)
 Here we use rofi, polybar and i3 for main ui.
 ## Install
 GNU Stow is being used so after cloning this repo,
